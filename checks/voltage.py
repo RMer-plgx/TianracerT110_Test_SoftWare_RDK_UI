@@ -130,14 +130,18 @@ def run(ctx) -> CheckResult:
     elif status is Status.WARN:
         result.summary = f"{volts:.2f} V 偏低（交付线 {normal_v} V），建议充电"
     else:
-        result.summary = (f"{volts:.2f} V 低于交付线 {low_v} V，必须充电。"
-                          f"后续运动测试将被跳过")
+        result.summary = f"{volts:.2f} V 低于交付线 {low_v} V，必须充电"
 
-    # 电压低时明确告知已阻止运动
-    stop_below = float(cfg.get("stop_test_below_v", 11.0))
-    if volts < stop_below:
-        result.detail = (f"电压低于 {stop_below} V。按文档 7.7，"
-                         f"此状态下不得继续带载测试。\n程序会跳过第 20 项运动控制。")
+    # 电压是独立检测项（2026-11-26 用户决定），不再阻断运动测试。
+    # 这里不再写「会跳过第 20 项」—— 那句已不成立，留着会让人以为
+    # 运动没测是电压造成的，属于误导。
+    if status is not Status.PASS:
+        result.detail = (
+            f"本项独立判定，独立计入交付结论：电压不合格会让整份报告成为\n"
+            f"「不具备交付条件」，但**不会阻止第 20 项运动控制执行**。\n\n"
+            f"在低电量下测运动有电池过放风险，请自行评估。\n"
+            f"若只想做静态检查，可不勾选「允许车辆微动」。"
+        )
     return result
 
 

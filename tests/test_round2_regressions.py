@@ -22,7 +22,7 @@ class TestMicroPulseOnlyIsNotPass:
     """只验证电机响应 ≠ 验证行驶精度。"""
 
     @staticmethod
-    def _ctx(voltage_known=True, voltage_v=11.8):
+    def _ctx(voltage_v=11.8):
         class FakeCtx:
             profile = get_profile()
             baseline = {
@@ -35,14 +35,11 @@ class TestMicroPulseOnlyIsNotPass:
             }
             motion_level = "none"
             motion_armed = True
-            force_motion = False
-            voltage_stop = False
 
             def say(self, text):
                 pass
 
         ctx = FakeCtx()
-        ctx.voltage_known = voltage_known
         ctx.voltage_v = voltage_v
         return ctx
 

@@ -68,9 +68,11 @@ voltage:
   # 例如 normal_v: 11.7、low_v: 11.0。
   normal_v: 11.0
   low_v: 11.0
-  stop_test_below_v: 11.0
+  # 2026-11-26：删掉 stop_test_below_v。电压不再作为运动测试的前置条件，
+  # 第 16 项电压是独立检测项：低电压自己判 FAIL、自己进阻断交付项，
+  # 但不会连带跳过第 20 项运动控制。
   sample_timeout_sec: 90
-  note: "低于 11.0 V 必须充电，程序会主动停止后续测试"
+  note: "低于 11.0 V 判 FAIL（阻断交付），但不阻止运动测试"
 
 health:
   temp_warn_c: 75.0

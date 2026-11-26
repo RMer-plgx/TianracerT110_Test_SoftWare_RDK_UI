@@ -99,11 +99,8 @@ class _FakeCtx:
         self.baseline = baseline or {}
         self.motion_level = motion_level
         self.cancel_requested = False
-        self.voltage_stop = False
-        self.voltage_known = True
         self.voltage_v = 11.9
         self.motion_armed = True
-        self.force_motion = False
         self.say = lambda text: None
         self.spin_verified = False
 

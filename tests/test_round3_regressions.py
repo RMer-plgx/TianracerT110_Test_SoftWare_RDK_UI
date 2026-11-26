@@ -32,7 +32,7 @@ class TestStaleTapFile:
             profile = get_profile()
             baseline = {
                 "voltage": {"normal_v": 11.7, "low_v": 11.0, "full_v": 12.4,
-                            "stop_test_below_v": 11.0, "sample_timeout_sec": 90},
+                            "sample_timeout_sec": 90},
             }
             owns_bringup = None
 

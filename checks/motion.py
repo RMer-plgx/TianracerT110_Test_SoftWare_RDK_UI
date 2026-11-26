@@ -12,7 +12,11 @@
 安全：
 - 微脉冲和每段都在后台静默执行，不占交互界面
 - 速度/时长由 baseline.yaml 给出，探针内部还有硬性上限二次校验
-- 电压低于阈值时整个项目跳过
+- 必须先经过用户显式授权（motion_armed），否则一项都不发
+
+电压不是本项的前置条件（2026-11-26 用户决定）：第 16 项电压是独立检测项，
+低电压仍判 FAIL、仍是阻断交付项，但不会阻止本项执行。
+本项只在报告里注明当时的电压（若有），让人知道这次是在什么电量下测的。
 """
 
 from __future__ import annotations
@@ -37,24 +41,6 @@ def run(ctx) -> CheckResult:
     max_dur = float(safety.get("max_duration_sec", 10.0))
     level = getattr(ctx, "motion_level", "bench")
 
-    # 电压未知视为禁止运动（审查发现：之前未知即放行）
-    voltage_stop = getattr(ctx, "voltage_stop", False)
-    voltage_known = getattr(ctx, "voltage_known", False)
-    if not voltage_known and not getattr(ctx, "force_motion", False):
-        result.status = Status.SKIP
-        result.summary = "电压未知，按安全规则跳过全部运动测试"
-        result.detail = (
-            "无法确认电池电压时不应驱动车辆。\n"
-            "请查看第 16 项电压检测的失败原因，或加 --force-motion 显式覆盖（会写进报告）。"
-        )
-        return result
-
-    if voltage_stop and not getattr(ctx, "force_motion", False):
-        result.status = Status.SKIP
-        result.summary = (f"电压 {ctx.voltage_v:.2f} V 低于安全阈值，"
-                          f"已跳过全部运动测试")
-        return result
-
     # 微脉冲只需要 motion_armed（允许车辆微动），与是否做完整运动测试无关。
     # 这是 D11 的落地：即使运动测试关闭，也要验证底盘到底响不响应。
     if not getattr(ctx, "motion_armed", False):
@@ -65,6 +51,15 @@ def run(ctx) -> CheckResult:
             "历史教训：串口有数据、里程计有 100 Hz 输出，但电调未开，车完全不动。"
         )
         return result
+
+    # 电压只作背景记录，不阻断（2026-11-26 用户决定）。
+    # 之前这里有两段「电压未知 / 低于阈值 → 整个运动项 SKIP」，已移除：
+    # 第 16 项电压是独立检测项，是否具备交付条件由它自己的 FAIL 判定，
+    # 不该再把「能不能测运动」挂在它身上。
+    volts = getattr(ctx, "voltage_v", None)
+    if volts is not None:
+        result.add("本次电压", f"{volts:.2f}", "V",
+                   note="仅记录；电压项独立判定，不影响本项执行")
 
     pulse_cfg = cfg.get("micro_pulse", {})
     sub_statuses = []

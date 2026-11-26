@@ -40,6 +40,42 @@ def parse_key_value(text: str, separator: str = "=") -> Dict[str, str]:
     return result
 
 
+def read_vid_pid(remote, device: str, timeout: int = 15) -> str:
+    """读一个 video 设备的真实 USB VID:PID，形如 `0bda:9143`。
+
+    ## 为什么放在这里
+
+    第 5 项（设备节点）与第 14 项（摄像头）都要回答同一个问题：
+    「这台摄像头的 VID:PID 是多少、udev 规则盖不盖它」。
+    两处原来各写一套取法，边缘行为还不一致：
+
+      - camera.py：grep 后在 Python 侧 partition 解析
+      - devices.py：grep 后在 shell 侧 `cut -d= -f2 | paste -d: - -`
+
+    `paste` 那版在「只有 VID 没有 PID」时会输出 `0bda:` ——
+    末尾多一个冒号，看着像一个完整值，实际 PID 是空的。
+    统一到这里，只有两者都读到才返回，否则返回空串。
+
+    在 Python 侧解析而不是拼进 shell：转义层次少一层，且
+    vendor / product 的键名规则只写一遍。
+    """
+    out = remote.run(
+        f"udevadm info -q property -n {device} 2>/dev/null | "
+        "grep -E '^ID_(VENDOR_ID|MODEL_ID)='",
+        timeout=timeout, record=False,
+    ).stdout or ""
+    got = parse_key_value(out)
+    vendor = got.get("ID_VENDOR_ID", "")
+    product = got.get("ID_MODEL_ID", "")
+    if not vendor or not product:
+        # 读不全就是不知道。不能返回 "0bda:" 这种半截值。
+        return ""
+    # 统一小写：udev 输出惯例是小写，但规则文件允许大写 HEX。
+    # 两边（显示与规则比对）用同一个大小写，报告里不会出现
+    # 「实际 0BDA:9143、规则覆盖 0bda:9143」这种看着像不匹配的情形。
+    return f"{vendor.lower()}:{product.lower()}"
+
+
 def measure_hz(ctx, topic: str, seconds: int = 5) -> Optional[float]:
     """测话题频率。
 

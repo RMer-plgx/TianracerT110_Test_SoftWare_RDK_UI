@@ -508,7 +508,7 @@ BASELINE_REQUIREMENTS: Dict[str, List[str]] = {
     ],
     "voltage": [
         "voltage.full_v", "voltage.normal_v", "voltage.low_v",
-        "voltage.stop_test_below_v", "voltage.sample_timeout_sec",
+        "voltage.sample_timeout_sec",
     ],
 }
 # 其余模块（network / identity / rustdesk / envvars / devices / source / teb）

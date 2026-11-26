@@ -4,8 +4,13 @@
 
 三条硬性保证：
 1. 无论怎么退出（正常 / 异常 / Ctrl-C），一定要停掉本程序启动的 roslaunch。
-2. 电压低于阈值时，不再执行任何会让车动起来的检测。
+2. 任何会让车动起来的检测，都必须经过用户显式授权（motion_armed），
+   否则一项都不发。
 3. 并发运行会互相 pkill，必须用锁文件拦住。
+
+关于电压：第 16 项电压是**独立检测项**，不再作为运动测试的前置条件。
+它的实测值仍会写进报告（report.voltage_v），低电压仍判 FAIL、仍是阻断交付项，
+但不会阻止第 20 项执行（2026-11-26 用户决定）。
 """
 
 from __future__ import annotations
@@ -131,17 +136,13 @@ class Context:
     answers: Dict[str, str] = field(default_factory=dict)
     # bringup 是否由本程序启动；False 表示用户已经自己起好了
     owns_bringup: bool = True
-    # 电压低于阈值时置位，后续运动类检测必须检查它
-    voltage_stop: bool = False
+    # 电压实测值。仅供报告展示与运动项注明背景（"本次电压 X V"），
+    # **不再作为运动测试的开关**（2026-11-26 用户决定：电压是独立检测项）。
     voltage_v: Optional[float] = None
     # 运动测试等级：none / bench（仅架空）/ full（架空+落地）
     motion_level: str = "none"
     # 用户是否已允许车辆微动（未确认则一项都不发）
     motion_armed: bool = False
-    # 用户是否显式选择忽略电压未知/过低继续运动（会写进报告）
-    force_motion: bool = False
-    # 电压是否确实取到了（未知不能当成安全）
-    voltage_known: bool = False
     # sudo 密码。目前只有第 3 项（RustDesk 自动修复）用到：
     # 显示服务器没起来时，需要 `systemctl start lightdm`。
     # 注意它与 SSH 密码可能不同（车上 SSH 是 sunrise，sudo 是 ros）。
@@ -343,7 +344,6 @@ class Runner:
                       answers=self.answers, owns_bringup=(self.mode == "auto"),
                       motion_level=self.motion,
                       motion_armed=bool(self.answers.get("motion_armed")),
-                      force_motion=bool(self.answers.get("force_motion")),
                       sudo_password=self.sudo_password,
                       pause_for_ground=self.pause_for_ground,
                       on_output=self.on_output,
@@ -917,23 +917,17 @@ class Runner:
             except Exception:
                 pass
 
-        # 电压联动：任何一项测出低电压，都记为全局状态
+        # 电压记录：把实测值存下来，供报告与运动项引用。
+        #
+        # **不再置电压开关**（2026-11-26 用户决定）：第 16 项电压是独立检测项，
+        # 低电压自己判 FAIL、自己进阻断交付项，不再连带跳过第 20 项运动控制。
+        # 之前这里会设 ctx.voltage_stop / ctx.voltage_known，并由 motion.py
+        # 据此把整个运动项判 SKIP；那条联动已移除。
         if module_name == "voltage":
             volts = _extract_voltage(result)
             if volts is not None:
                 ctx.voltage_v = volts
-                ctx.voltage_known = True
                 self.report.voltage_v = volts
-                stop_below = ctx.baseline.get("voltage", {}).get(
-                    "stop_test_below_v", 11.0)
-                if volts < stop_below:
-                    ctx.voltage_stop = True
-                    ctx.say(f"       ⚠ 电压 {volts:.2f} V 低于 {stop_below} V，"
-                            f"后续运动测试将被跳过")
-            else:
-                # 电压未知 → 按安全规则禁止运动（未知不能当成安全）
-                ctx.voltage_known = False
-                ctx.say("       ⚠ 未取得电压，后续运动测试将默认跳过")
 
     # -- 收尾 -------------------------------------------------------------
 

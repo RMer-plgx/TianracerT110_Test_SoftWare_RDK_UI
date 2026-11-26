@@ -151,8 +151,10 @@ class TestBaselineUnchanged:
 
     def test_voltage_thresholds(self, prof):
         v = prof.baseline_section("voltage")
-        assert v["stop_test_below_v"] == 11.0
         assert v["low_v"] == 11.0
+        # 2026-11-26：stop_test_below_v 已移除 ——
+        # 电压是独立检测项，不再作为运动测试的前置条件。
+        assert "stop_test_below_v" not in v
 
     def test_motion_has_spin_and_safety(self, prof):
         motion = prof.baseline_section("motion")
